@@ -2,8 +2,9 @@
 const KEY = 'sprechzug.v1';
 
 const defaults = () => ({
-  settings: { hours: 3, rate: 0.95, voice: '' },
-  days: {},          // { [dayNumber]: { blocks: { blockId: true }, done: false } }
+  settings: { hours: 3, rate: 0.95, voice: '', level: 'B2' },
+  days: {},          // B2 track: { [dayNumber]: { blocks: { blockId: true }, done: false } }
+  levelDays: {},     // other tracks: { A1: { [dayNumber]: … }, A2: …, B1: … }
   srs: {},           // { [itemId]: { box: 1..6, due: 'YYYY-MM-DD' } }
   stats: { byDate: {} }, // { date: { spokenSec, studySec, attempts, correct } }
   stories: {},       // { [topicId]: { ratings: [1..4], retellBest: n, done: bool } }
@@ -57,19 +58,28 @@ export function recordAttempt(ok) {
   save();
 }
 
-// ---- Day progress ----
+// ---- Level ----
+export const level = () => state.settings.level || 'B2';
+export function setLevel(id) { state.settings.level = id; save(); }
+
+// ---- Day progress (per level; B2 keeps the original `days` key so old backups still load) ----
+export function levelDays() {
+  if (level() === 'B2') return state.days;
+  state.levelDays ??= {};
+  return (state.levelDays[level()] ??= {});
+}
 export function dayProgress(n) {
-  return state.days[n] ?? { blocks: {}, done: false };
+  return levelDays()[n] ?? { blocks: {}, done: false };
 }
 export function markBlock(n, blockId, totalBlocks) {
-  const d = (state.days[n] ??= { blocks: {}, done: false });
+  const d = (levelDays()[n] ??= { blocks: {}, done: false });
   d.blocks[blockId] = true;
   if (Object.keys(d.blocks).length >= totalBlocks) d.done = true;
   save();
 }
-export function currentDay() {
-  for (let n = 1; n <= 30; n++) if (!dayProgress(n).done) return n;
-  return 30;
+export function currentDay(total = 30) {
+  for (let n = 1; n <= total; n++) if (!dayProgress(n).done) return n;
+  return total;
 }
 
 // ---- Spaced repetition (Leitner boxes) ----

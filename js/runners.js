@@ -4,7 +4,10 @@ import { speak, stopSpeaking, startRecording } from './speech.js';
 import { gradeAnswer, alignWords, similarity, keywordMatch } from './match.js';
 import { analyzeSpeech, REDEMITTEL, TASK_CATEGORIES } from './analyze.js';
 import { recordAttempt, srsAdd, srsAddNew, srsResult, save } from './store.js';
-import { FOLLOW_UPS } from './data/topics.js';
+import { course } from './courses.js';
+
+const T = () => course().targets;
+const EX = () => course().exam;
 
 const VERDICT = { correct: 'Richtig', close: 'Fast richtig', wrong: 'Noch nicht' };
 
@@ -236,10 +239,10 @@ export function roleplayRunner(root, rp, { onFinish } = {}) {
 /* Analysis card shared by talk, presentation and discussion.          */
 /* ------------------------------------------------------------------ */
 export function analysisCard(text, secs, kind, audioUrl) {
-  const a = analyzeSpeech(text, secs, kind);
+  const a = analyzeSpeech(text, secs, kind, T());
   return h('div', { class: 'stack-l' },
     h('div', { class: 'spread' },
-      h('div', {}, h('div', { class: 'score' }, `${a.score}`), h('div', { class: 'muted small' }, 'B2 speaking checklist score (offline estimate)')),
+      h('div', {}, h('div', { class: 'score' }, `${a.score}`), h('div', { class: 'muted small' }, `${T().level} speaking checklist score (offline estimate)`)),
       audioUrl ? h('audio', { controls: true, src: audioUrl }) : null),
     h('ul', { class: 'checks' }, a.checks.map(c => h('li', { class: c.ok ? 'yes' : 'no' }, h('span', { class: 'mark' }, c.ok ? '✓' : '✗'), h('b', {}, c.label), h('span', { class: 'muted' }, c.detail)))),
     h('div', { class: 'stack' }, h('h3', {}, 'Exam phrases'),
@@ -252,7 +255,7 @@ export function analysisCard(text, secs, kind, audioUrl) {
 }
 
 function redemittelPanel(kind) {
-  const cats = TASK_CATEGORIES[kind];
+  const cats = T().cats[kind] || TASK_CATEGORIES[kind] || T().cats.talk;
   return h('details', { class: 'rule' }, h('summary', {}, 'Useful phrases for this task'),
     h('div', { class: 'phrase-grid' }, cats.map(c => h('div', {}, h('b', {}, REDEMITTEL[c].label), h('span', { lang: 'de' }, REDEMITTEL[c].phrases.slice(0, 4).join(' · '))))));
 }
@@ -265,10 +268,10 @@ export function monologRunner(root, { kind = 'vortrag', title, points = [], prep
 
   function brief() {
     put(root, h('div', { class: 'panel stack' },
-      h('div', { class: 'cue-label' }, kind === 'vortrag' ? 'Goethe B2 · Sprechen Teil 1: Vortrag (about 4 minutes)' : 'Freies Sprechen'),
+      h('div', { class: 'cue-label' }, kind === 'vortrag' ? EX().vortrag.label : 'Freies Sprechen'),
       h('h2', { lang: 'de' }, title),
       points.length ? h('ol', { class: 'points', lang: 'de' }, points.map(p => h('li', {}, p))) : null,
-      kind === 'vortrag' ? h('p', { class: 'muted' }, 'Start with an introduction and end with a conclusion. Cover all four points.') : null,
+      kind === 'vortrag' ? h('p', { class: 'muted' }, EX().vortrag.help) : null,
       redemittelPanel(kind),
       h('div', { class: 'row' },
         prepSec ? h('button', { class: 'btn btn-primary', type: 'button', onclick: prep }, `Prepare (${Math.round(prepSec / 60)} min)`) : null,
@@ -343,7 +346,7 @@ export function monologRunner(root, { kind = 'vortrag', title, points = [], prep
 }
 
 export function analysisCompact(text, secs) {
-  const a = analyzeSpeech(text, secs, 'talk');
+  const a = analyzeSpeech(text, secs, 'talk', T());
   const bad = a.checks.filter(c => !c.ok).slice(0, 3);
   return h('div', { class: 'stack' },
     h('div', { class: 'transcript', lang: 'de' }, text),
@@ -364,9 +367,9 @@ export function discussionRunner(root, { question, partner }, { onDone } = {}) {
 
   function brief() {
     put(root, h('div', { class: 'panel stack' },
-      h('div', { class: 'cue-label' }, 'Goethe B2 · Sprechen Teil 2: Diskussion (about 5 minutes)'),
+      h('div', { class: 'cue-label' }, EX().diskussion.label),
       h('h2', { lang: 'de' }, question),
-      h('p', { class: 'muted' }, 'Your partner gives an opinion four times. React each time: agree or disagree, give a reason and an example. At the end, suggest a compromise.'),
+      h('p', { class: 'muted' }, EX().diskussion.help),
       redemittelPanel('diskussion'),
       h('button', { class: 'btn btn-primary', type: 'button', onclick: begin }, 'Start the discussion')));
   }
@@ -385,7 +388,7 @@ export function discussionRunner(root, { question, partner }, { onDone } = {}) {
     speak(line);
     curMic = mic({
       continuous: true, maxSec: 80,
-      prompt: turn === partner.length - 1 ? 'Respond and suggest a compromise.' : 'Respond: agree or disagree, and give a reason.',
+      prompt: turn === partner.length - 1 ? EX().diskussion.last : EX().diskussion.prompt,
       onText: (text, secs) => {
         said.push(text); totalSecs += secs;
         chat.append(h('div', { class: 'bubble me', lang: 'de' }, h('span', { class: 'who' }, 'Du'), text));
@@ -448,18 +451,24 @@ export function talkRunner(root, questions, { onFinish } = {}) {
 /* Full mock exam: prep, presentation + questions, discussion.         */
 /* ------------------------------------------------------------------ */
 export function mockRunner(root, topicA, topicB, { onFinish } = {}) {
+  // topicA gives the presentation task, topicB the partner task; the course decides the order.
+  const ex = EX();
   const parts = {};
   let prepMin = 15;
+  const task = {
+    vortrag: { title: topicA.vortrag.title, desc: ex.vortrag.label },
+    diskussion: { title: topicB.diskussion.question, desc: ex.diskussion.label },
+  };
+  const order = ex.order;
 
   function intro() {
     const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Preparation time' },
       [15, 5, 2].map(m => h('button', { type: 'button', 'aria-pressed': String(m === prepMin), onclick: e => { prepMin = m; seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === e.currentTarget))); } }, `${m} min`)));
     put(root, h('div', { class: 'panel stack' },
-      h('h2', {}, 'Probeprüfung Sprechen (Goethe-Zertifikat B2 format)'),
+      h('h2', {}, ex.mock.title),
       h('ol', { class: 'points' },
         h('li', {}, 'Preparation: both tasks, notes only.'),
-        h('li', {}, h('b', {}, 'Teil 1 · Vortrag: '), h('span', { lang: 'de' }, topicA.vortrag.title), ' – about 4 minutes, then the examiner asks two questions.'),
-        h('li', {}, h('b', {}, 'Teil 2 · Diskussion: '), h('span', { lang: 'de' }, topicB.diskussion.question), ' – about 5 minutes with your partner.')),
+        order.map(k => h('li', {}, h('b', {}, `${task[k].desc}: `), h('span', { lang: 'de' }, task[k].title)))),
       h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Preparation time'), seg),
       h('button', { class: 'btn btn-primary', type: 'button', onclick: prep }, 'Start the exam')));
   }
@@ -467,40 +476,41 @@ export function mockRunner(root, topicA, topicB, { onFinish } = {}) {
   function prep() {
     let left = prepMin * 60;
     const t = h('div', { class: 'big-timer' }, fmt(left), h('small', {}, 'preparation'));
-    const id = every(1000, () => { left--; t.firstChild.textContent = fmt(left); if (left <= 0) { clearInterval(id); teil1(); } });
+    const id = every(1000, () => { left--; t.firstChild.textContent = fmt(left); if (left <= 0) { clearInterval(id); run(0); } });
+    const notes = {
+      vortrag: h('div', { class: 'stack' }, h('h3', { lang: 'de' }, topicA.vortrag.title), h('ol', { class: 'points small', lang: 'de' }, topicA.vortrag.points.map(p => h('li', {}, p))), h('textarea', { rows: 6, placeholder: 'Notes: keywords only', lang: 'de' })),
+      diskussion: h('div', { class: 'stack' }, h('h3', { lang: 'de' }, topicB.diskussion.question), h('textarea', { rows: 6, placeholder: 'Ideas, times, reasons', lang: 'de' })),
+    };
     put(root, h('div', { class: 'panel stack' }, t,
-      h('div', { class: 'two-col' },
-        h('div', { class: 'stack' }, h('h3', {}, 'Teil 1: ', topicA.vortrag.title), h('ol', { class: 'points small', lang: 'de' }, topicA.vortrag.points.map(p => h('li', {}, p))), h('textarea', { rows: 6, placeholder: 'Notes for the presentation', lang: 'de' })),
-        h('div', { class: 'stack' }, h('h3', {}, 'Teil 2: ', topicB.diskussion.question), h('textarea', { rows: 6, placeholder: 'Arguments for and against', lang: 'de' }))),
-      h('button', { class: 'btn btn-primary', type: 'button', onclick: () => { clearInterval(id); teil1(); } }, 'Ready: start Teil 1')));
+      h('div', { class: 'two-col' }, order.map(k => notes[k])),
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: () => { clearInterval(id); run(0); } }, 'Ready: start the first part')));
   }
 
-  function teil1() {
-    monologRunner(root, {
-      kind: 'vortrag', title: topicA.vortrag.title, points: topicA.vortrag.points, prepSec: 0, speakSec: 240,
-      followUps: FOLLOW_UPS.slice(0, 2), skipBrief: true,
-      onDone: r => { parts.vortrag = r; teil2(); },
-    });
-  }
-
-  function teil2() {
-    discussionRunner(root, topicB.diskussion, { onDone: r => { parts.diskussion = r; report(); } });
+  function run(i) {
+    if (i >= order.length) return report();
+    const k = order[i];
+    const done = r => { parts[k] = r; run(i + 1); };
+    if (k === 'vortrag') {
+      monologRunner(root, {
+        kind: 'vortrag', title: topicA.vortrag.title, points: topicA.vortrag.points, prepSec: 0, speakSec: ex.vortrag.speakSec,
+        followUps: course().followUps.slice(0, 2), skipBrief: true, onDone: done,
+      });
+    } else {
+      discussionRunner(root, topicB.diskussion, { onDone: done });
+    }
   }
 
   function report() {
-    const a = analyzeSpeech(parts.vortrag?.text || '', parts.vortrag?.secs || 0, 'vortrag');
-    const b = analyzeSpeech(parts.diskussion?.text || '', parts.diskussion?.secs || 0, 'diskussion');
+    const scores = order.map(k => [k, analyzeSpeech(parts[k]?.text || '', parts[k]?.secs || 0, k, T())]);
     put(root, h('div', { class: 'panel stack-l' },
       h('h2', {}, 'Ergebnis der Probeprüfung'),
       h('div', { class: 'stat-line' },
-        h('div', {}, h('b', {}, a.score), h('span', { class: 'muted small' }, 'Teil 1 Vortrag')),
-        h('div', {}, h('b', {}, b.score), h('span', { class: 'muted small' }, 'Teil 2 Diskussion')),
-        h('div', {}, h('b', {}, a.words + b.words), h('span', { class: 'muted small' }, 'words spoken'))),
-      h('p', { class: 'muted' }, 'A score above 70 on both parts means you are covering what B2 examiners look for: structure, linking, opinions with reasons, and reacting to your partner. The checklist can’t hear grammar mistakes, so listen to your recordings too.'),
-      h('h3', {}, 'Teil 1 · Vortrag'), analysisCard(parts.vortrag?.text || '', parts.vortrag?.secs || 0, 'vortrag'),
-      h('h3', {}, 'Teil 2 · Diskussion'), analysisCard(parts.diskussion?.text || '', parts.diskussion?.secs || 0, 'diskussion'),
+        scores.map(([k, a]) => h('div', {}, h('b', {}, a.score), h('span', { class: 'muted small' }, ex[k].short))),
+        h('div', {}, h('b', {}, scores.reduce((n, [, a]) => n + a.words, 0)), h('span', { class: 'muted small' }, 'words spoken'))),
+      h('p', { class: 'muted' }, `A score above 70 on both parts means you are covering what ${T().level} examiners look for: enough words, linked sentences, and reacting to your partner. The checklist can’t hear grammar mistakes, so listen to your recordings too.`),
+      order.map(k => [h('h3', {}, ex[k].label), analysisCard(parts[k]?.text || '', parts[k]?.secs || 0, k)]),
       h('button', { class: 'btn', type: 'button', onclick: intro }, 'Take the exam again')));
-    onFinish?.({ a: a.score, b: b.score });
+    onFinish?.(Object.fromEntries(scores.map(([k, a]) => [k, a.score])));
   }
 
   intro();

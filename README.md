@@ -1,6 +1,6 @@
-# Sprechzug – B1 → B2 German speaking trainer
+# Sprechzug – German speaking trainer, A1 to B2
 
-A speaking-first web app: a 30-day plan of 2–3 hours a day, from B1.1 to B2 speaking.
+A speaking-first web app: 10-day revision tracks for A1, A2 and B1, and a 30-day plan from B1.1 to B2 speaking, at 2–3 hours a day.
 No account, no API key, no build step. Your progress is saved in your browser.
 
 **Live:** <https://dipdhru.github.io/sprechzug/> (works on phones; allow the microphone)
@@ -17,6 +17,21 @@ Then open <http://localhost:8765> in **Chrome** (best), Edge or Safari and allow
 
 The mic only works on `localhost` or https, so opening `index.html` directly as a file won't work.
 
+## Levels
+
+Pick a level at the top of the sidebar. Each level has its own Fahrplan, grammar, words, stories, dialogues and exam format, and keeps its own day progress.
+
+| Level | Track | Exam format practised |
+|---|---|---|
+| A1 | 10-day revision: 8 grammar units, 6 topics | Start Deutsch 1: introduce yourself, questions and requests |
+| A2 | 10-day revision: 8 grammar units, 6 topics | Goethe A2: talk about your life, plan something together |
+| B1 | 10-day revision: 8 grammar units, 6 topics | Goethe B1: plan together, 3-minute presentation |
+| B2 | 30-day route from B1.1 to B2 | Goethe B2: presentation and discussion |
+
+The speaking checklist adapts to the level (A2 looks for *weil/dass/deshalb*; Konjunktiv II from B1; passive and B2 connectors at B2). Wiederholen shows the active level's items only.
+
+Check the content after editing it: `node tests/check.mjs`
+
 ## What's inside
 
 | Part | What you do |
@@ -27,7 +42,7 @@ The mic only works on `localhost` or https, so opening `index.html` directly as 
 | Shadowing | Hear a sentence, repeat it, get a similarity score |
 | Geschichte | 12 short stories (comprehensible input): listen → read with tap-to-gloss → answer questions → retell using the new words |
 | Dialog | 12 everyday scripted dialogues in two voices. Play one role in 4 levels: listen → with text → first-letter hints → from English only; swap roles |
-| **Wörter** | 169 B1+/B2 words from the stories, with article, plural and review status; practise per topic |
+| **Wörter** | The words from each level’s stories (169 at B2), with article, plural and review status; practise per topic |
 | Redewendungen | 144 useful phrases, learned by ear, then produced from English |
 | Rollenspiel | 12 scripted conversations (doctor, job interview, landlord, hotel …) |
 | Prüfung | Goethe B2 Sprechen Teil 1 (presentation) and Teil 2 (discussion), timed, with recording |

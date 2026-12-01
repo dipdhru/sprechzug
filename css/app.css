@@ -67,6 +67,11 @@ p { margin: 0; }
   background: var(--yellow); color: var(--yellow-ink); font: 700 1.25rem var(--display);
 }
 .brand-name { font: 700 1.6rem var(--display); }
+.level-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 3px; border-radius: var(--radius-s); background: rgba(255,255,255,0.08); }
+.level-pick button { border: none; background: transparent; color: #fff; opacity: 0.75; font: 700 1rem var(--display); letter-spacing: 0.02em; padding: 6px 0; border-radius: 4px; cursor: pointer; }
+.level-pick button:hover { opacity: 1; background: rgba(255,255,255,0.1); }
+.level-pick button[aria-pressed="true"] { background: var(--yellow); color: #111; opacity: 1; }
+.level-pick button:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav a {
   color: #fff; text-decoration: none; padding: 9px 12px; border-radius: var(--radius-s);
@@ -86,6 +91,8 @@ p { margin: 0; }
   .side { position: sticky; height: auto; padding: 10px 16px; flex-direction: row; align-items: center; gap: 12px; z-index: 5; overflow-x: auto; }
   .brand-name { display: none; }
   .brand-mark { width: 34px; height: 34px; font-size: 1.05rem; flex: none; }
+  .level-pick { flex: none; }
+  .level-pick button { padding: 5px 8px; font-size: 0.9rem; }
   .nav { flex-direction: row; gap: 2px; }
   .nav a { padding: 7px 10px; white-space: nowrap; font-size: 0.95rem; }
   .nav a.active { box-shadow: inset 0 -3px 0 var(--yellow); }

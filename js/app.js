@@ -2,26 +2,37 @@
 import { h, put, runCleanup, every, fmt, iconPlay } from './ui.js';
 import { canListen, canSpeak, germanVoices, speak } from './speech.js';
 import * as store from './store.js';
-import { GRAMMAR, grammarById } from './data/grammar.js';
-import { TOPICS, topicById, FOLLOW_UPS } from './data/topics.js';
-import { DAYS, blocksFor, dayByNumber } from './data/plan.js';
+import { blocksFor } from './data/plan.js';
+import { course } from './courses.js';
 import { drillRunner, shadowRunner, chunkRunner, roleplayRunner, monologRunner, discussionRunner, talkRunner, mockRunner } from './runners.js';
-import { STORIES } from './data/stories.js';
 import { storyRunner } from './story.js';
-import { DIALOGUES } from './data/dialogues.js';
 import { dialogRunner } from './dialog.js';
 
 const view = document.getElementById('view');
 
-// Every reviewable item, keyed by id.
-const ITEMS = {};
-for (const g of GRAMMAR) for (const d of g.drills) ITEMS[d.id] = { ...d, label: g.title.split(':')[0] };
-for (const t of TOPICS) for (const c of t.chunks) ITEMS[c.id] = { id: c.id, en: true, cue: c.en, answers: [c.de], label: t.title };
-for (const st of Object.values(STORIES)) for (const w of st.words) ITEMS[w.id] = { id: w.id, en: true, cue: w.en, answers: [w.say], label: `Wort · ${st.title}` };
+// The active level's content. C and ITEMS are swapped by syncCourse() when the level changes.
+let C = null;
+let ITEMS = {};
+let GRAMMAR, grammarById, TOPICS, topicById, FOLLOW_UPS, DAYS, dayByNumber, STORIES, DIALOGUES;
+
+function syncCourse() {
+  if (C === course()) return;
+  C = course();
+  ({ grammar: GRAMMAR, grammarById, topics: TOPICS, topicById, followUps: FOLLOW_UPS, days: DAYS, dayByNumber, stories: STORIES, dialogues: DIALOGUES } = C);
+  // Every reviewable item of this level, keyed by id. Review items of other levels stay stored but hidden.
+  ITEMS = {};
+  for (const g of GRAMMAR) for (const d of g.drills) ITEMS[d.id] = { ...d, label: g.title.split(':')[0] };
+  for (const t of TOPICS) for (const c of t.chunks) ITEMS[c.id] = { id: c.id, en: true, cue: c.en, answers: [c.de], label: t.title };
+  for (const st of Object.values(STORIES)) for (const w of st.words) ITEMS[w.id] = { id: w.id, en: true, cue: w.en, answers: [w.say], label: `Wort · ${st.title}` };
+  document.getElementById('brandLevel').textContent = C.id;
+  document.querySelectorAll('#levelPick button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.level === C.id)));
+}
 const wordItems = st => st.words.map(w => ITEMS[w.id]);
+const dueItems = () => store.srsDue().filter(id => ITEMS[id]);
+const currentDay = () => store.currentDay(DAYS.length);
 
 const hours = () => store.settings().hours;
-const blocksOf = n => blocksFor(dayByNumber(n), hours());
+const blocksOf = n => blocksFor(dayByNumber(n), hours(), C);
 
 function applyTheme() {
   const t = store.settings().theme;
@@ -30,7 +41,7 @@ function applyTheme() {
 }
 
 function updateDue() {
-  const n = store.srsDue().length;
+  const n = dueItems().length;
   document.getElementById('dueCount').textContent = n ? String(n) : '';
 }
 
@@ -93,7 +104,7 @@ function dayHeader(n) {
 }
 
 function viewToday() {
-  const n = store.currentDay();
+  const n = currentDay();
   const { d, sub } = dayHeader(n);
   const blocks = blocksOf(n);
   const prog = store.dayProgress(n);
@@ -101,13 +112,13 @@ function viewToday() {
   const next = blocks.find(b => !prog.blocks[b.id]);
   const total = blocks.reduce((a, b) => a + b.min, 0);
   const t = store.getState().stats.byDate[store.localDate()] || { spokenSec: 0, studySec: 0 };
-  const due = store.srsDue().length;
+  const due = dueItems().length;
 
   put(view, 
     speechNotice(),
     h('section', { class: 'today-hero', style: 'margin-top:8px' },
       h('div', {},
-        h('div', { class: 'day-number' }, h('small', {}, 'Heute auf dem Fahrplan'), `Tag ${n}`),
+        h('div', { class: 'day-number' }, h('small', {}, `Heute auf dem Fahrplan · ${C.id}`), `Tag ${n}`),
         h('h2', { style: 'margin-top:14px', lang: 'de' }, d.title),
         h('p', { class: 'muted', style: 'margin-top:4px' }, sub)),
       next ? h('a', { class: 'btn btn-primary', href: `#/day/${n}/${next.id}` }, doneCount ? `Continue: ${next.title}` : `Start with ${next.title}`) : h('a', { class: 'btn btn-primary', href: '#/plan' }, 'Day done – see the plan')),
@@ -139,7 +150,7 @@ function viewBlock(n, blockId) {
   const { el, body } = frame({
     back: [`#/day/${n}`, `Tag ${n}`], kicker: b.desc, title: b.title, targetMin: b.min,
     onComplete: () => {
-      const wasCurrent = n === store.currentDay();
+      const wasCurrent = n === currentDay();
       store.markBlock(n, b.id, blocks.length);
       location.hash = wasCurrent ? '#/today' : `#/day/${n}`;
     },
@@ -149,10 +160,10 @@ function viewBlock(n, blockId) {
 }
 
 function reviewItems(fallbackDay) {
-  const due = store.srsDue().filter(id => ITEMS[id]).slice(0, 25).map(id => ITEMS[id]);
+  const due = dueItems().slice(0, 25).map(id => ITEMS[id]);
   if (due.length) return { items: due, fresh: false };
   // Nothing due yet: practise drills from the units studied so far.
-  const learned = DAYS.filter(d => d.n <= (fallbackDay || store.currentDay()) && d.grammar).flatMap(d => d.grammar);
+  const learned = DAYS.filter(d => d.n <= (fallbackDay || currentDay()) && d.grammar).flatMap(d => d.grammar);
   const units = [...new Set(learned.length ? learned : ['g01'])].slice(-4);
   return { items: units.flatMap(u => grammarById[u].drills.slice(0, 3)).map(x => ITEMS[x.id]), fresh: true };
 }
@@ -177,7 +188,7 @@ function runBlock(root, b, n) {
     case 'shadow': shadowRunner(root, b.sentences); break;
     case 'chunks': chunkRunner(root, topicById[b.topic], { onFinish: updateDue }); break;
     case 'roleplay': roleplayRunner(root, topicById[b.topic].roleplay); break;
-    case 'vortrag': { const t = topicById[b.topic]; monologRunner(root, { kind: 'vortrag', title: t.vortrag.title, points: t.vortrag.points, prepSec: 180, speakSec: 240, followUps: FOLLOW_UPS.slice(n % 2, n % 2 + 2) }); break; }
+    case 'vortrag': { const t = topicById[b.topic]; monologRunner(root, { kind: 'vortrag', title: t.vortrag.title, points: t.vortrag.points, prepSec: C.exam.vortrag.prepSec, speakSec: C.exam.vortrag.speakSec, followUps: FOLLOW_UPS.slice(n % 2, n % 2 + 2) }); break; }
     case 'diskussion': discussionRunner(root, topicById[b.topic].diskussion); break;
     case 'talk': talkRunner(root, b.questions); break;
     case 'mock': mockRunner(root, topicById[b.topics[0]], topicById[b.topics[1]]); break;
@@ -196,11 +207,14 @@ function ruleCard(g) {
 
 /* ---------------- Fahrplan ---------------- */
 function viewPlan() {
-  const cur = store.currentDay();
-  const weeks = [1, 2, 3, 4];
-  const weekTitle = { 1: 'Woche 1 · Refresh B1 and speak with confidence', 2: 'Woche 2 · Into B1+: passive, connectors, telling stories', 3: 'Woche 3 · B2 structures: nominal style, indirect speech', 4: 'Woche 4 · Consolidate and take mock exams' };
+  const cur = currentDay();
+  const weekTitle = C.weeks;
+  const weeks = Object.keys(weekTitle).map(Number);
+  const lead = C.id === 'B2'
+    ? `30 days from B1.1 to B2 speaking, about ${hours()} hours a day.`
+    : `${DAYS.length} days to revise ${C.id}, about ${hours()} hours a day. ${C.blurb}`;
   put(view, 
-    head({ title: 'Fahrplan', lead: `30 days from B1.1 to B2 speaking, about ${hours()} hours a day. Square stations are review and exam days. You can jump to any day.` }),
+    head({ kicker: `Level ${C.id}`, title: 'Fahrplan', lead: `${lead} Square stations are review and exam days. You can jump to any day.` }),
     ...weeks.map(w => h('section', { class: 'line-week' },
       h('h2', {}, weekTitle[w]),
       h('ol', { class: 'line' }, DAYS.filter(d => d.week === w).map(d => {
@@ -249,8 +263,8 @@ const ACTIVITIES = [
   ['chunks', 'Redewendungen', 'Phrases to learn'],
   ['shadow', 'Shadowing', 'Listen and repeat'],
   ['roleplay', 'Rollenspiel', t => t.roleplay.title],
-  ['vortrag', 'Vortrag', t => t.vortrag.title],
-  ['diskussion', 'Diskussion', t => t.diskussion.question],
+  ['vortrag', () => C.exam.vortrag.short, t => t.vortrag.title],
+  ['diskussion', () => C.exam.diskussion.short, t => t.diskussion.question],
   ['talk', 'Freies Sprechen', 'Four open questions'],
 ];
 
@@ -258,14 +272,14 @@ function viewTopic(id) {
   const t = topicById[id];
   if (!t) return notFound();
   put(view, head({ back: ['#/practice', 'Üben'], kicker: t.en, title: t.title }),
-    h('ul', { class: 'index-list' }, ACTIVITIES.map(([key, label, sub]) => h('li', {}, h('a', { href: `#/topic/${id}/${key}` }, h('span', {}, label), h('span', { class: 'lvl', lang: 'de' }, typeof sub === 'function' ? sub(t) : sub))))));
+    h('ul', { class: 'index-list' }, ACTIVITIES.map(([key, label, sub]) => h('li', {}, h('a', { href: `#/topic/${id}/${key}` }, h('span', {}, typeof label === 'function' ? label() : label), h('span', { class: 'lvl', lang: 'de' }, typeof sub === 'function' ? sub(t) : sub))))));
 }
 
 function viewTopicActivity(id, act) {
   const t = topicById[id];
   const a = ACTIVITIES.find(x => x[0] === act);
   if (!t || !a) return notFound();
-  const { el, body } = frame({ back: [`#/topic/${id}`, t.title], kicker: t.title, title: a[1] });
+  const { el, body } = frame({ back: [`#/topic/${id}`, t.title], kicker: t.title, title: typeof a[1] === 'function' ? a[1]() : a[1] });
   put(view, el);
   runBlock(body, { type: act, topic: id, sentences: t.shadow, questions: t.talk }, 1);
 }
@@ -274,7 +288,7 @@ function viewTopicActivity(id, act) {
 function viewReview() {
   const { el, body } = frame({ back: ['#/today', 'Heute'], title: 'Wiederholen' });
   put(view, el);
-  const due = store.srsDue().filter(i => ITEMS[i]);
+  const due = dueItems();
   if (!due.length) {
     body.append(h('div', { class: 'panel stack' },
       h('h2', {}, 'Nothing due right now'),
@@ -294,19 +308,17 @@ function viewExam() {
   const s1 = sel('vSel'), s2 = sel('dSel');
   const rnd = () => TOPICS[Math.floor(Math.random() * TOPICS.length)].id;
   put(view, 
-    head({ title: 'Prüfung', lead: 'Speaking practice in the Goethe-Zertifikat B2 format. Teil 1: a presentation of about 4 minutes, then questions. Teil 2: a discussion of about 5 minutes with a partner. The telc B2 exam has a similar presentation and discussion, plus a part where you plan something together; the role-plays practise that.' }),
+    head({ kicker: C.exam.name, title: 'Prüfung', lead: C.exam.intro }),
     h('div', { class: 'stack' },
       h('div', { class: 'panel spread' }, h('div', {}, h('h3', {}, 'Full mock exam'), h('p', { class: 'muted' }, 'Preparation, then Teil 1 and Teil 2 with a combined report.')),
         h('button', { class: 'btn btn-primary', type: 'button', onclick: () => { let a = rnd(), b = rnd(); while (b === a) b = rnd(); location.hash = `#/exam/mock/${a}-${b}`; } }, 'Start a random mock')),
-      h('div', { class: 'panel spread' }, h('div', {}, h('h3', {}, 'Teil 1 · Vortrag'), h('p', { class: 'muted' }, 'Choose a topic.')),
-        h('div', { class: 'row' }, s1, h('button', { class: 'btn', type: 'button', onclick: () => { location.hash = `#/exam/vortrag/${s1.value}`; } }, 'Start'))),
-      h('div', { class: 'panel spread' }, h('div', {}, h('h3', {}, 'Teil 2 · Diskussion'), h('p', { class: 'muted' }, 'Choose a topic.')),
-        h('div', { class: 'row' }, s2, h('button', { class: 'btn', type: 'button', onclick: () => { location.hash = `#/exam/diskussion/${s2.value}`; } }, 'Start')))),
+      C.exam.order.map(k => h('div', { class: 'panel spread' }, h('div', {}, h('h3', {}, C.exam[k].label), h('p', { class: 'muted' }, 'Choose a topic.')),
+        h('div', { class: 'row' }, k === 'vortrag' ? s1 : s2, h('button', { class: 'btn', type: 'button', onclick: () => { location.hash = `#/exam/${k}/${(k === 'vortrag' ? s1 : s2).value}`; } }, 'Start'))))),
   );
 }
 
 function viewExamRun(kind, arg) {
-  const { el, body } = frame({ back: ['#/exam', 'Prüfung'], title: kind === 'mock' ? 'Probeprüfung' : kind === 'vortrag' ? 'Teil 1 · Vortrag' : 'Teil 2 · Diskussion' });
+  const { el, body } = frame({ back: ['#/exam', 'Prüfung'], title: kind === 'mock' ? 'Probeprüfung' : C.exam[kind].short, kicker: C.exam[kind]?.label });
   put(view, el);
   if (kind === 'mock') {
     const [a, b] = (arg || '').split('-');
@@ -315,7 +327,7 @@ function viewExamRun(kind, arg) {
   } else {
     const t = topicById[arg];
     if (!t) return notFound();
-    if (kind === 'vortrag') monologRunner(body, { kind: 'vortrag', title: t.vortrag.title, points: t.vortrag.points, prepSec: 180, speakSec: 240, followUps: FOLLOW_UPS.slice(0, 2) });
+    if (kind === 'vortrag') monologRunner(body, { kind: 'vortrag', title: t.vortrag.title, points: t.vortrag.points, prepSec: C.exam.vortrag.prepSec, speakSec: C.exam.vortrag.speakSec, followUps: FOLLOW_UPS.slice(0, 2) });
     else discussionRunner(body, t.diskussion);
   }
 }
@@ -323,7 +335,7 @@ function viewExamRun(kind, arg) {
 /* ---------------- Progress & settings ---------------- */
 function viewProgress() {
   const st = store.getState();
-  const days = Object.values(st.days).filter(d => d.done).length;
+  const days = Object.values(store.levelDays()).filter(d => d.done).length;
   const all = Object.values(st.stats.byDate);
   const spoken = Math.round(all.reduce((a, d) => a + d.spokenSec, 0) / 60);
   const studied = Math.round(all.reduce((a, d) => a + d.studySec, 0) / 60);
@@ -359,7 +371,7 @@ function viewProgress() {
   put(view, 
     head({ title: 'Fortschritt' }),
     h('div', { class: 'panel' }, h('div', { class: 'stat-line' },
-      h('div', {}, h('b', {}, `${days}/30`), h('span', { class: 'muted small' }, 'days completed')),
+      h('div', {}, h('b', {}, `${days}/${DAYS.length}`), h('span', { class: 'muted small' }, `${C.id} days completed`)),
       h('div', {}, h('b', {}, spoken), h('span', { class: 'muted small' }, 'minutes spoken')),
       h('div', {}, h('b', {}, studied), h('span', { class: 'muted small' }, 'minutes practised')),
       h('div', {}, h('b', {}, attempts ? `${Math.round((correct / attempts) * 100)} %` : '–'), h('span', { class: 'muted small' }, `first-try accuracy (${attempts})`)),
@@ -464,6 +476,7 @@ const ROUTES = [
 ];
 
 function route() {
+  syncCourse();
   runCleanup();
   window.speechSynthesis?.cancel();
   const hash = location.hash || '#/today';
@@ -480,6 +493,13 @@ function route() {
   }
   notFound();
 }
+
+// Level picker: switching goes to today's plan of the new level.
+document.querySelectorAll('#levelPick button').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.level === store.level()) return;
+  store.setLevel(b.dataset.level);
+  if (location.hash === '#/today') route(); else location.hash = '#/today';
+}));
 
 applyTheme();
 window.addEventListener('hashchange', route);
