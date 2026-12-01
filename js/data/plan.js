@@ -1,13 +1,10 @@
-// The 30-day route from B1.1 to B2. Each day is made of timed speaking blocks.
-import { GRAMMAR, grammarById } from './grammar.js';
-import { TOPICS, topicById } from './topics.js';
-import { STORIES } from './stories.js';
-import { DIALOGUES } from './dialogues.js';
+// Routes through a course: the 30-day B2 track and the 10-day revision tracks.
+// Each day is made of timed speaking blocks. blocksFor() takes the course it belongs to.
 
 const L = (n, g, t) => ({ n, kind: 'learn', grammar: [g], topics: [t] });
 const R = (n, g, t, title) => ({ n, kind: 'review', grammar: g, topics: t, title });
 
-export const DAYS = [
+export const B2_DAYS = [
   L(1, 'g01', 'arbeit'), L(2, 'g02', 'reisen'), L(3, 'g03', 'wohnen'), L(4, 'g04', 'konsum'),
   L(5, 'g05', 'freizeit'), L(6, 'g06', 'gesundheit'),
   R(7, ['g01', 'g02', 'g03', 'g04', 'g05', 'g06'], ['arbeit', 'reisen', 'wohnen', 'konsum', 'freizeit', 'gesundheit'], 'Rückblick Woche 1'),
@@ -28,9 +25,23 @@ export const DAYS = [
   { n: 30, kind: 'mock', topics: ['umwelt', 'arbeit'], title: 'Probeprüfung 2' },
 ];
 
-for (const d of DAYS) {
-  if (!d.title) d.title = grammarById[d.grammar[0]].title;
-  d.week = Math.min(Math.ceil(d.n / 7), 4);
+/** 10-day revision track: learn 1–4, review 5, learn 6–9, mock 10. g: 8 grammar ids, t: 6 topic ids. */
+export function revisionDays(g, t) {
+  return [
+    L(1, g[0], t[0]), L(2, g[1], t[1]), L(3, g[2], t[2]), L(4, g[3], t[3]),
+    R(5, g.slice(0, 4), t.slice(0, 4), 'Rückblick Teil 1'),
+    L(6, g[4], t[4]), L(7, g[5], t[5]), L(8, g[6], t[0]), L(9, g[7], t[1]),
+    { n: 10, kind: 'mock', topics: [t[2], t[3]], title: 'Probeprüfung' },
+  ];
+}
+
+/** Fill in titles and week numbers. weekOf(n) groups days into the Fahrplan sections. */
+export function finishDays(days, grammarById, weekOf) {
+  for (const d of days) {
+    if (!d.title) d.title = grammarById[d.grammar[0]].title;
+    d.week = weekOf(d.n);
+  }
+  return days;
 }
 
 // Deterministic shuffle so a day always shows the same mix.
@@ -51,7 +62,10 @@ function pick(list, count, seed) {
 const scale = (min, hours) => Math.max(5, Math.round((min * hours) / 3 / 5) * 5);
 
 /** Blocks for a day. Each block: { id, type, title, desc, min, ...payload } */
-export function blocksFor(day, hours = 3) {
+export function blocksFor(day, hours, C) {
+  const { grammarById, topicById, stories: STORIES, dialogues: DIALOGUES, grammar: GRAMMAR, topics: TOPICS, exam } = C;
+  const examTitle = type => `Prüfung: ${exam[type].short}`;
+  const examDesc = (type, t) => (type === 'vortrag' ? t.vortrag.title : t.diskussion.question);
   const B = [];
   const add = (id, type, title, desc, min, extra = {}) => B.push({ id, type, title, desc, min: scale(min, hours), ...extra });
   const topic = topicById[day.topics[0]];
@@ -64,10 +78,9 @@ export function blocksFor(day, hours = 3) {
     add('grammar', 'grammar', 'Grammatik sprechen', g.title, 30, { units: [g.id], drills: g.drills });
     add('story', 'story', 'Geschichte: Hören & Lesen', `„${STORIES[topic.id].title}“: ${STORIES[topic.id].words.length} new words in context`, 25, { topic: topic.id });
     add('dialog', 'dialog', 'Dialog sprechen', `„${DIALOGUES[topic.id].title}“: rehearse both roles`, 20, { topic: topic.id });
-    add('chunks', 'chunks', 'Redewendungen', `${topic.title}: 12 phrases to make your own`, 10, { topic: topic.id });
+    add('chunks', 'chunks', 'Redewendungen', `${topic.title}: ${topic.chunks.length} phrases to make your own`, 10, { topic: topic.id });
     add('roleplay', 'roleplay', 'Rollenspiel', topic.roleplay.title, 20, { topic: topic.id });
-    add('exam', examType, examType === 'vortrag' ? 'Prüfung: Vortrag' : 'Prüfung: Diskussion',
-      examType === 'vortrag' ? topic.vortrag.title : topic.diskussion.question, 30, { topic: topic.id });
+    add('exam', examType, examTitle(examType), examDesc(examType, topic), 30, { topic: topic.id });
     add('talk', 'talk', 'Freies Sprechen', 'Talk for two minutes about each question.', 10, { questions: topic.talk });
   } else if (day.kind === 'review') {
     const drills = day.grammar.flatMap((gid, i) => pick(grammarById[gid].drills, day.grammar.length > 2 ? 3 : 6, day.n * 10 + i));
@@ -80,23 +93,21 @@ export function blocksFor(day, hours = 3) {
     add('story', 'story', 'Geschichte: noch einmal', `„${STORIES[rpTopic.id].title}“: listen again, then retell it better`, 20, { topic: rpTopic.id });
     add('shadow', 'shadow', 'Shadowing-Mix', 'Sentences from this week’s topics.', 15, { sentences: shadow });
     add('roleplay', 'roleplay', 'Rollenspiel', rpTopic.roleplay.title, 30, { topic: rpTopic.id });
-    add('exam', day.n % 2 ? 'vortrag' : 'diskussion', day.n % 2 ? 'Prüfung: Vortrag' : 'Prüfung: Diskussion',
-      day.n % 2 ? vTopic.vortrag.title : vTopic.diskussion.question, 30, { topic: vTopic.id });
+    const rType = day.n % 2 ? 'vortrag' : 'diskussion';
+    add('exam', rType, examTitle(rType), examDesc(rType, vTopic), 30, { topic: vTopic.id });
     add('talk', 'talk', 'Freies Sprechen', 'Mixed questions from this stretch.', 20, { questions });
   } else if (day.kind === 'mock') {
     add('review', 'review', 'Wiederholen', 'A warm-up with your due items.', 20);
-    add('mock', 'mock', 'Probeprüfung Sprechen', 'Goethe B2 format: prepare, give a talk, answer questions, then discuss.', 60, { topics: day.topics });
+    add('mock', 'mock', 'Probeprüfung Sprechen', exam.mock.desc, 60, { topics: day.topics });
     add('roleplay', 'roleplay', 'Rollenspiel', topicById[day.topics[1]].roleplay.title, 30, { topic: day.topics[1] });
     add('talk', 'talk', 'Freies Sprechen', 'Cool down: talk freely.', 20, { questions: topicById[day.topics[1]].talk });
     add('grammar', 'grammar', 'Grammatik-Blitz', 'One drill from every unit.', 30, { units: GRAMMAR.map(g => g.id), drills: GRAMMAR.map((g, i) => pick(g.drills, 1, day.n + i)[0]) });
   } else if (day.kind === 'weak') {
     add('review', 'review', 'Fehler wiederholen', 'All of your due items and past mistakes.', 40);
-    add('grammar', 'grammar', 'Grammatik B2 komplett', 'Two drills from every unit.', 45, { units: GRAMMAR.map(g => g.id), drills: GRAMMAR.flatMap((g, i) => pick(g.drills, 2, day.n * 3 + i)) });
+    add('grammar', 'grammar', `Grammatik ${C.id} komplett`, 'Two drills from every unit.', 45, { units: GRAMMAR.map(g => g.id), drills: GRAMMAR.flatMap((g, i) => pick(g.drills, 2, day.n * 3 + i)) });
     add('roleplay', 'roleplay', 'Rollenspiel', topicById[day.topics[0]].roleplay.title, 30, { topic: day.topics[0] });
-    add('exam', 'diskussion', 'Prüfung: Diskussion', topicById[day.topics[1]].diskussion.question, 30, { topic: day.topics[1] });
+    add('exam', 'diskussion', examTitle('diskussion'), topicById[day.topics[1]].diskussion.question, 30, { topic: day.topics[1] });
     add('talk', 'talk', 'Freies Sprechen', 'Questions from several topics.', 20, { questions: TOPICS.map((t, i) => pick(t.talk, 1, i)[0]).slice(0, 6) });
   }
   return B;
 }
-
-export const dayByNumber = n => DAYS.find(d => d.n === n);
