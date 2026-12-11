@@ -59,6 +59,7 @@ export function drillRunner(root, items, { mode = 'learn', onFinish } = {}) {
         h('p', { class: 'said' }, 'You said: ', h('b', {}, said)),
         g.grade === 'correct' ? h('p', { class: 'diff' }, g.answer) : renderDiff(g.ops),
         others.length ? h('p', { class: 'muted small' }, 'Also correct: ', others.join(' / ')) : null,
+        g.grade !== 'correct' ? whyTools(it, said) : null,
         h('div', { class: 'row' },
           playBtn(g.answer, 'Lösung anhören'),
           h('button', { class: 'btn', type: 'button', onclick: () => { put(resultBox); curMic.reset(); curMic.start(); } }, 'Nochmal sprechen'),
@@ -67,7 +68,7 @@ export function drillRunner(root, items, { mode = 'learn', onFinish } = {}) {
       if (g.grade !== 'correct') speak(g.answer);
     }
 
-    const reveal = h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => { reveal.replaceWith(h('p', { class: 'muted' }, it.answers[0])); } }, 'Show answer');
+    const reveal = h('button', { class: 'btn btn-quiet small', type: 'button', onclick: () => { reveal.replaceWith(h('div', { class: 'stack' }, h('p', { class: 'muted' }, it.answers[0]), whyTools(it, ''))); } }, 'Show answer');
 
     root.append(
       h('div', { class: 'spread' }, dots(results, idx), h('span', { class: 'muted small' }, `${idx + 1} / ${items.length}`)),
@@ -96,6 +97,30 @@ export function drillRunner(root, items, { mode = 'learn', onFinish } = {}) {
   }
 
   show();
+}
+
+/** "Warum?" (the written note, if the item has one) and "Ask an AI" (a prefilled chat link). */
+const AI_SITES = [['Claude', 'https://claude.ai/new?q='], ['ChatGPT', 'https://chatgpt.com/?q=']];
+function whyTools(it, said) {
+  const question = [
+    `I'm learning German (level ${T().level}). In a speaking exercise:`,
+    `Task: ${it.cue}`,
+    `I said: ${said || '(nothing said)'}`,
+    `Correct answer: ${it.answers.join(' / ')}`,
+    it.why ? `The app's note: ${it.why}` : null,
+    said ? 'Why is my version wrong? Explain briefly and simply.' : 'Why is this the correct answer? Explain briefly and simply.',
+  ].filter(Boolean).join('\n');
+  const copied = h('span', { class: 'muted small', 'aria-live': 'polite' });
+  const copy = () => {
+    try { navigator.clipboard?.writeText(question).then(() => { copied.textContent = 'Question copied, paste it if the chat opens empty.'; }, () => {}); } catch { /* the link still carries the question */ }
+  };
+  return h('div', { class: 'why-tools' },
+    it.why ? h('details', { class: 'why' }, h('summary', {}, 'Warum?'), h('p', {}, it.why)) : null,
+    h('details', { class: 'why' }, h('summary', {}, 'Ask an AI'),
+      h('p', { class: 'muted small' }, 'Opens a new tab with your answer and this exercise, so you can ask follow-up questions.'),
+      h('div', { class: 'row' }, AI_SITES.map(([name, url]) => h('a', { class: 'btn', href: url + encodeURIComponent(question), target: '_blank', rel: 'noopener noreferrer', onclick: copy }, `Ask ${name}`))),
+      copied),
+  );
 }
 
 /* ------------------------------------------------------------------ */

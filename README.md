@@ -38,7 +38,7 @@ Check the content after editing it: `node tests/check.mjs`
 |---|---|
 | **Heute** | Today's plan: 7 timed blocks (≈ 3 h, or ≈ 2 h in Fortschritt → Settings) |
 | **Fahrplan** | The 30-day route: 19 grammar units, 12 topics, review days, 2 mock exams |
-| Grammatik sprechen | Say the transformed sentence; word-by-word feedback |
+| Grammatik sprechen | Say the transformed sentence; word-by-word feedback. After a mistake, **Warum?** explains that sentence, and **Ask an AI** opens Claude or ChatGPT with your answer for follow-up questions |
 | Shadowing | Hear a sentence, repeat it, get a similarity score |
 | Geschichte | 12 short stories (comprehensible input): listen → read with tap-to-gloss → answer questions → retell using the new words |
 | Dialog | 12 everyday scripted dialogues in two voices. Play one role in 4 levels: listen → with text → first-letter hints → from English only; swap roles |

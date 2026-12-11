@@ -5,6 +5,7 @@ const { blocksFor } = await import('../js/data/plan.js');
 const { parsePara } = await import('../js/data/stories.js');
 const { analyzeSpeech } = await import('../js/analyze.js');
 const { normalize, keywordMatch } = await import('../js/match.js');
+const { WHY } = await import('../js/data/why.js');
 
 const problems = [];
 const bad = m => problems.push(m);
@@ -13,7 +14,16 @@ const own = (id, where) => { if (seen.has(id)) bad(`duplicate id ${id} (${where}
 
 for (const C of Object.values(COURSES)) {
   const L = C.id;
-  for (const g of C.grammar) { own(g.id, L); for (const d of g.drills) { own(d.id, L); if (!d.answers?.length) bad(`${d.id} no answers`); } }
+  for (const g of C.grammar) {
+    own(g.id, L);
+    if (WHY[g.id]?.length !== g.drills.length) bad(`${g.id}: ${WHY[g.id]?.length ?? 0} notes for ${g.drills.length} drills`);
+    for (const d of g.drills) {
+      own(d.id, L);
+      if (!d.answers?.length) bad(`${d.id} no answers`);
+      if (!d.why?.trim()) bad(`${d.id} has no Warum note`);
+      else if (d.why.length > 220) bad(`${d.id} note is ${d.why.length} characters`);
+    }
+  }
   for (const t of C.topics) {
     own(t.id, L);
     for (const ch of t.chunks) own(ch.id, L);
@@ -61,5 +71,7 @@ if (!store.dayProgress(1).done || !store.getState().days[1]) bad('B2 progress lo
 store.importJSON(JSON.stringify({ settings: { hours: 3, rate: 1 }, days: { 3: { blocks: {}, done: true } }, srs: {}, stats: { byDate: {} } }));
 if (!store.dayProgress(3).done) bad('old backup without level did not load into B2');
 
+const units = new Set(Object.values(COURSES).flatMap(c => c.grammar.map(g => g.id)));
+for (const k of Object.keys(WHY)) if (!units.has(k)) bad(`notes for unknown unit ${k}`);
 if (problems.length) { console.log(problems.join('\n')); console.log(`\n${problems.length} problems`); process.exit(1); }
 console.log(`all checks passed (${seen.size} ids, ${Object.values(COURSES).map(c => `${c.id}: ${c.days.length} days`).join(', ')})`);

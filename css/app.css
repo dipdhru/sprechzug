@@ -239,6 +239,11 @@ textarea { width: 100%; resize: vertical; }
 .rule-list li + li { margin-top: 6px; }
 details.rule summary { cursor: pointer; font-weight: 600; color: var(--blue); }
 details.rule[open] summary { margin-bottom: 10px; }
+.why-tools { display: grid; gap: 8px; }
+details.why { border: 1px solid var(--rule); border-radius: var(--radius-s); padding: 8px 12px; }
+details.why summary { cursor: pointer; font-weight: 600; color: var(--blue); }
+details.why[open] summary { margin-bottom: 6px; }
+details.why p { margin: 0 0 8px; }
 
 /* ---- Chat (role-play / discussion) ---- */
 .setting { color: var(--muted); font-style: italic; }

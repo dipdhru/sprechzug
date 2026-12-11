@@ -9,12 +9,20 @@ import { B2_TARGETS, TASK_CATEGORIES } from './analyze.js';
 import A1 from './data/a1.js';
 import A2 from './data/a2.js';
 import B1 from './data/b1.js';
+import { WHY } from './data/why.js';
 
 const byNumber = days => n => days.find(d => d.n === n);
+
+/** Copy each "Warum?" note onto its drill (notes are kept in drill order per unit). */
+function attachWhy(grammar) {
+  for (const unit of grammar) unit.drills.forEach((d, i) => { d.why = WHY[unit.id]?.[i]; });
+}
+attachWhy(GRAMMAR);
 
 /** Give lower-level content its stable ids (B2 files do this themselves). */
 function prepare(data) {
   for (const unit of data.grammar) unit.drills.forEach((d, i) => { d.id = `${unit.id}-${i + 1}`; });
+  attachWhy(data.grammar);
   for (const t of data.topics) t.chunks.forEach((ch, i) => { ch.id = `${t.id}-c${i + 1}`; });
   for (const [tid, s] of Object.entries(data.stories)) {
     s.topic = tid;
