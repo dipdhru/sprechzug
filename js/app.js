@@ -24,7 +24,9 @@ function syncCourse() {
   for (const g of GRAMMAR) for (const d of g.drills) ITEMS[d.id] = { ...d, label: g.title.split(':')[0] };
   for (const t of TOPICS) for (const c of t.chunks) ITEMS[c.id] = { id: c.id, en: true, cue: c.en, answers: [c.de], label: t.title };
   for (const st of Object.values(STORIES)) for (const w of st.words) ITEMS[w.id] = { id: w.id, en: true, cue: w.en, answers: [w.say], label: `Wort · ${st.title}` };
-  document.getElementById('brandLevel').textContent = C.id;
+  const mark = document.getElementById('brandLevel');
+  mark.textContent = C.name;
+  mark.classList.toggle('long', C.name.length > 2);
   document.querySelectorAll('#levelPick button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.level === C.id)));
 }
 const wordItems = st => st.words.map(w => ITEMS[w.id]);
@@ -118,7 +120,7 @@ function viewToday() {
     speechNotice(),
     h('section', { class: 'today-hero', style: 'margin-top:8px' },
       h('div', {},
-        h('div', { class: 'day-number' }, h('small', {}, `Heute auf dem Fahrplan · ${C.id}`), `Tag ${n}`),
+        h('div', { class: 'day-number' }, h('small', {}, `Heute auf dem Fahrplan · ${C.name}`), `Tag ${n}`),
         h('h2', { style: 'margin-top:14px', lang: 'de' }, d.title),
         h('p', { class: 'muted', style: 'margin-top:4px' }, sub)),
       next ? h('a', { class: 'btn btn-primary', href: `#/day/${n}/${next.id}` }, doneCount ? `Continue: ${next.title}` : `Start with ${next.title}`) : h('a', { class: 'btn btn-primary', href: '#/plan' }, 'Day done – see the plan')),
@@ -212,9 +214,9 @@ function viewPlan() {
   const weeks = Object.keys(weekTitle).map(Number);
   const lead = C.id === 'B2'
     ? `30 days from B1.1 to B2 speaking, about ${hours()} hours a day.`
-    : `${DAYS.length} days to revise ${C.id}, about ${hours()} hours a day. ${C.blurb}`;
+    : `${DAYS.length} days to revise ${C.name}, about ${hours()} hours a day. ${C.blurb}`;
   put(view, 
-    head({ kicker: `Level ${C.id}`, title: 'Fahrplan', lead: `${lead} Square stations are review and exam days. You can jump to any day.` }),
+    head({ kicker: `Level ${C.name}`, title: 'Fahrplan', lead: `${lead} Square stations are review and exam days. You can jump to any day.` }),
     ...weeks.map(w => h('section', { class: 'line-week' },
       h('h2', {}, weekTitle[w]),
       h('ol', { class: 'line' }, DAYS.filter(d => d.week === w).map(d => {
@@ -371,7 +373,7 @@ function viewProgress() {
   put(view, 
     head({ title: 'Fortschritt' }),
     h('div', { class: 'panel' }, h('div', { class: 'stat-line' },
-      h('div', {}, h('b', {}, `${days}/${DAYS.length}`), h('span', { class: 'muted small' }, `${C.id} days completed`)),
+      h('div', {}, h('b', {}, `${days}/${DAYS.length}`), h('span', { class: 'muted small' }, `${C.name} days completed`)),
       h('div', {}, h('b', {}, spoken), h('span', { class: 'muted small' }, 'minutes spoken')),
       h('div', {}, h('b', {}, studied), h('span', { class: 'muted small' }, 'minutes practised')),
       h('div', {}, h('b', {}, attempts ? `${Math.round((correct / attempts) * 100)} %` : '–'), h('span', { class: 'muted small' }, `first-try accuracy (${attempts})`)),

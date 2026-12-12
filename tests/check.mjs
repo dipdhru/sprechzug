@@ -14,6 +14,7 @@ const own = (id, where) => { if (seen.has(id)) bad(`duplicate id ${id} (${where}
 
 for (const C of Object.values(COURSES)) {
   const L = C.id;
+  if (!C.shared) { // a shared track reuses lessons already checked in their own level
   for (const g of C.grammar) {
     own(g.id, L);
     if (WHY[g.id]?.length !== g.drills.length) bad(`${g.id}: ${WHY[g.id]?.length ?? 0} notes for ${g.drills.length} drills`);
@@ -45,6 +46,7 @@ for (const C of Object.values(COURSES)) {
     }
     for (const q of st.questions) if (!(keywordMatch(q.model, q.expect).score === 1)) bad(`${t.id} question model fails: ${q.model}`);
   }
+  }
   for (const d of C.days) {
     for (const h of [2, 3]) {
       const blocks = blocksFor(d, h, C);
@@ -54,7 +56,7 @@ for (const C of Object.values(COURSES)) {
       if (new Set(blocks.map(b => b.id)).size !== blocks.length) bad(`${L} day ${d.n} duplicate block ids`);
     }
   }
-  if (L !== 'B2' && C.days.length !== 10) bad(`${L} has ${C.days.length} days`);
+  if (!['B2', 'A1-B1'].includes(L) && C.days.length !== 10) bad(`${L} has ${C.days.length} days`);
   const a = analyzeSpeech('Ich heiße Sam und ich komme aus Indien, aber ich wohne in Köln.', 0, 'vortrag', C.targets);
   if (a.checks.some(c => c.label === 'Pace')) bad(`${L} pace checked without time`);
   if (L !== 'B2' && a.checks.some(c => c.label === 'Passive voice')) bad(`${L} expects passive`);
@@ -71,6 +73,15 @@ if (!store.dayProgress(1).done || !store.getState().days[1]) bad('B2 progress lo
 store.importJSON(JSON.stringify({ settings: { hours: 3, rate: 1 }, days: { 3: { blocks: {}, done: true } }, srs: {}, stats: { byDate: {} } }));
 if (!store.dayProgress(3).done) bad('old backup without level did not load into B2');
 
+const R30 = COURSES['A1-B1'];
+if (!R30) bad('A1-B1 track missing');
+else {
+  if (R30.days.length !== 30) bad(`A1-B1 has ${R30.days.length} days`);
+  const daysOf = id => R30.days.filter(d => d.grammar?.includes(id)).length;
+  for (const g of R30.grammar) if (!daysOf(g.id)) bad(`A1-B1 never practises ${g.id}`);
+  for (const id of R30.core) if (daysOf(id) < 3) bad(`A1-B1 core ${id} only on ${daysOf(id)} days`);
+  if (R30.grammar.length !== 24) bad(`A1-B1 has ${R30.grammar.length} units`);
+}
 const units = new Set(Object.values(COURSES).flatMap(c => c.grammar.map(g => g.id)));
 for (const k of Object.keys(WHY)) if (!units.has(k)) bad(`notes for unknown unit ${k}`);
 if (problems.length) { console.log(problems.join('\n')); console.log(`\n${problems.length} problems`); process.exit(1); }

@@ -4,7 +4,7 @@ import { GRAMMAR, grammarById } from './data/grammar.js';
 import { TOPICS, topicById, FOLLOW_UPS } from './data/topics.js';
 import { STORIES } from './data/stories.js';
 import { DIALOGUES } from './data/dialogues.js';
-import { B2_DAYS, revisionDays, finishDays } from './data/plan.js';
+import { B2_DAYS, A1B1_DAYS, A1B1_CORE, revisionDays, finishDays } from './data/plan.js';
 import { B2_TARGETS, TASK_CATEGORIES } from './analyze.js';
 import A1 from './data/a1.js';
 import A2 from './data/a2.js';
@@ -102,5 +102,26 @@ export const COURSES = {
   },
 };
 
-export const LEVELS = ['A1', 'A2', 'B1', 'B2'];
+// A1–B1 in 30 days: the same unit, topic, story and dialogue objects as A1, A2 and B1,
+// so review items are shared between this track and the single levels.
+{
+  const parts = [COURSES.A1, COURSES.A2, COURSES.B1];
+  const all = key => parts.flatMap(c => c[key]);
+  const merge = key => Object.assign({}, ...parts.map(c => c[key]));
+  const grammar = all('grammar'), topics = all('topics');
+  const c = {
+    id: 'A1-B1', name: 'A1–B1', blurb: 'The 20% you use most (10 core grammar units) comes back three times; every other unit gets one day.',
+    grammar, grammarById: merge('grammarById'), topics, topicById: merge('topicById'),
+    stories: merge('stories'), dialogues: merge('dialogues'), followUps: [...COURSES.B1.followUps, ...COURSES.A2.followUps],
+    core: A1B1_CORE, shared: true,
+    weeks: { 1: 'Woche 1 · Kern A1: Satzbau, Akkusativ, Modalverben, Perfekt', 2: 'Woche 2 · Kern A2–B1: Dativ, weil/dass, höflich, Konjunktiv II, Relativsätze', 3: 'Woche 3 · Die anderen Themen, Teil 1', 4: 'Woche 4 · Die anderen Themen, Teil 2 und Probeprüfung' },
+    exam: COURSES.B1.exam,
+    targets: { ...COURSES.B1.targets, level: 'A1–B1' },
+  };
+  c.days = finishDays(A1B1_DAYS, c.grammarById, n => Math.min(Math.ceil(n / 7), 4));
+  c.dayByNumber = byNumber(c.days);
+  COURSES['A1-B1'] = c;
+}
+
+export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'A1-B1'];
 export const course = () => COURSES[level()] || COURSES.B2;

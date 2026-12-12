@@ -26,6 +26,27 @@ export const B2_DAYS = [
 ];
 
 /** 10-day revision track: learn 1–4, review 5, learn 6–9, mock 10. g: 8 grammar ids, t: 6 topic ids. */
+// A1–B1 in 30 days (80/20): 10 core units are learned, reviewed after a week, then again two weeks later.
+// The other 14 units get one day each. Everyday and work topics come first; six of them come twice.
+export const A1B1_CORE = ['a1g03', 'a1g04', 'a1g05', 'a1g06', 'a1g07', 'a2g01', 'a2g04', 'a2g08', 'b1g03', 'b1g01'];
+const C5a = A1B1_CORE.slice(0, 5), C5b = A1B1_CORE.slice(5);
+export const A1B1_DAYS = [
+  L(1, 'a1g03', 'a1_alltag'), L(2, 'a1g04', 'a1_einkaufen'), L(3, 'a1g05', 'a2_alltag'), L(4, 'a1g06', 'a1_wohnen'),
+  L(5, 'a1g07', 'b1_arbeit'), L(6, 'a1g01', 'a1_ich'),
+  R(7, C5a, ['a1_alltag', 'a1_einkaufen', 'a2_alltag', 'a1_wohnen', 'b1_arbeit'], 'Kern 1–5 wiederholen'),
+  L(8, 'a2g01', 'a1_stadt'), L(9, 'a2g04', 'a2_gesundheit'), L(10, 'a2g08', 'a1_essen'), L(11, 'b1g03', 'b1_wohnen'),
+  L(12, 'b1g01', 'b1_arbeit'), L(13, 'a1g02', 'a2_einkaufen'),
+  R(14, C5b, ['a1_stadt', 'a2_gesundheit', 'a1_essen', 'b1_wohnen', 'b1_arbeit'], 'Kern 6–10 wiederholen'),
+  L(15, 'a1g08', 'b1_gesundheit'), L(16, 'a2g02', 'a2_wohnen'), L(17, 'a2g03', 'a2_reisen'), L(18, 'a2g05', 'a1_einkaufen'),
+  L(19, 'a2g06', 'a2_freizeit'), L(20, 'a2g07', 'a2_alltag'),
+  R(21, C5a, ['b1_gesundheit', 'a2_wohnen', 'a2_reisen', 'a1_einkaufen', 'a2_freizeit', 'a2_alltag'], 'Kern 1–5: dritte Runde'),
+  L(22, 'b1g02', 'b1_umwelt'), L(23, 'b1g04', 'b1_bildung'), L(24, 'b1g05', 'a1_alltag'), L(25, 'b1g06', 'b1_medien'),
+  L(26, 'b1g07', 'a2_gesundheit'), L(27, 'b1g08', 'a1_stadt'),
+  R(28, C5b, ['b1_umwelt', 'b1_bildung', 'a1_alltag', 'b1_medien', 'a2_gesundheit', 'a1_stadt'], 'Kern 6–10: dritte Runde'),
+  { n: 29, kind: 'mock', topics: ['b1_arbeit', 'a2_alltag'], title: 'Probeprüfung' },
+  { n: 30, kind: 'weak', topics: ['a1_stadt', 'a2_gesundheit'], title: 'Fehler und Grammatik komplett' },
+];
+
 export function revisionDays(g, t) {
   return [
     L(1, g[0], t[0]), L(2, g[1], t[1]), L(3, g[2], t[2]), L(4, g[3], t[3]),
@@ -104,7 +125,7 @@ export function blocksFor(day, hours, C) {
     add('grammar', 'grammar', 'Grammatik-Blitz', 'One drill from every unit.', 30, { units: GRAMMAR.map(g => g.id), drills: GRAMMAR.map((g, i) => pick(g.drills, 1, day.n + i)[0]) });
   } else if (day.kind === 'weak') {
     add('review', 'review', 'Fehler wiederholen', 'All of your due items and past mistakes.', 40);
-    add('grammar', 'grammar', `Grammatik ${C.id} komplett`, 'Two drills from every unit.', 45, { units: GRAMMAR.map(g => g.id), drills: GRAMMAR.flatMap((g, i) => pick(g.drills, 2, day.n * 3 + i)) });
+    add('grammar', 'grammar', `Grammatik ${C.name} komplett`, 'Two drills from every unit.', 45, { units: GRAMMAR.map(g => g.id), drills: GRAMMAR.flatMap((g, i) => pick(g.drills, 2, day.n * 3 + i)) });
     add('roleplay', 'roleplay', 'Rollenspiel', topicById[day.topics[0]].roleplay.title, 30, { topic: day.topics[0] });
     add('exam', 'diskussion', examTitle('diskussion'), topicById[day.topics[1]].diskussion.question, 30, { topic: day.topics[1] });
     add('talk', 'talk', 'Freies Sprechen', 'Questions from several topics.', 20, { questions: TOPICS.map((t, i) => pick(t.talk, 1, i)[0]).slice(0, 6) });

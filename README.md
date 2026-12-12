@@ -19,7 +19,7 @@ The mic only works on `localhost` or https, so opening `index.html` directly as 
 
 ## Levels
 
-Pick a level at the top of the sidebar. Each level has its own Fahrplan, grammar, words, stories, dialogues and exam format, and keeps its own day progress.
+Pick a level at the top of the sidebar. **A1–B1 · 30 Tage** revises all three levels in one route, aimed at everyday life and work; its mistakes come back in the A1, A2 and B1 review too. Each level has its own Fahrplan, grammar, words, stories, dialogues and exam format, and keeps its own day progress.
 
 | Level | Track | Exam format practised |
 |---|---|---|
@@ -27,6 +27,7 @@ Pick a level at the top of the sidebar. Each level has its own Fahrplan, grammar
 | A2 | 10-day revision: 8 grammar units, 6 topics | Goethe A2: talk about your life, plan something together |
 | B1 | 10-day revision: 8 grammar units, 6 topics | Goethe B1: plan together, 3-minute presentation |
 | B2 | 30-day route from B1.1 to B2 | Goethe B2: presentation and discussion |
+| A1–B1 · 30 Tage | 30-day revision of all 24 A1–B1 units, 80/20: the 10 most-used units come back 3 times | Goethe B1: plan together, 3-minute presentation |
 
 The speaking checklist adapts to the level (A2 looks for *weil/dass/deshalb*; Konjunktiv II from B1; passive and B2 connectors at B2). Wiederholen shows the active level's items only.
 
