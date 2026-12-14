@@ -5,12 +5,11 @@ No account, no API key, no build step. Your progress is saved in your browser.
 
 **Live:** <https://dipdhru.github.io/sprechzug/> (works on phones; allow the microphone)
 
-To publish changes: `git add -A && git commit -m "…" && git push`. GitHub Pages updates in about a minute.
-
 ## Start it
 
 ```bash
-cd ~/LearnGerman && python3 -m http.server 8765 --bind 127.0.0.1
+git clone https://github.com/dipdhru/sprechzug.git
+cd sprechzug && python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
 Then open <http://localhost:8765> in **Chrome** (best), Edge or Safari and allow the microphone.
