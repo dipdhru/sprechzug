@@ -3,7 +3,7 @@ import { h, put, runCleanup, every, fmt, iconPlay } from './ui.js';
 import { canListen, canSpeak, germanVoices, speak } from './speech.js';
 import * as store from './store.js';
 import { blocksFor } from './data/plan.js';
-import { course } from './courses.js';
+import { course, LEVELS } from './courses.js';
 import { drillRunner, shadowRunner, chunkRunner, roleplayRunner, monologRunner, discussionRunner, talkRunner, mockRunner } from './runners.js';
 import { storyRunner } from './story.js';
 import { dialogRunner } from './dialog.js';
@@ -502,6 +502,15 @@ document.querySelectorAll('#levelPick button').forEach(b => b.addEventListener('
   store.setLevel(b.dataset.level);
   if (location.hash === '#/today') route(); else location.hash = '#/today';
 }));
+
+// Links from the daily email carry ?level=…, so they open that level's day whatever level was last used.
+{
+  const want = new URLSearchParams(location.search).get('level');
+  if (want !== null) {
+    if (LEVELS.includes(want)) store.setLevel(want);
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
+}
 
 applyTheme();
 window.addEventListener('hashchange', route);

@@ -33,6 +33,25 @@ The speaking checklist adapts to the level (A2 looks for *weil/dass/deshalb*; Ko
 
 Check the content after editing it: `node tests/check.mjs`
 
+## Daily email
+
+A GitHub Actions job (`.github/workflows/daily-email.yml`) emails the day's A1–B1 plan every morning at about 07:00 German time. The email lists the day's blocks and has a button that opens that day in the app. It counts days from a fixed start date, so it doesn't know what you finished. If you fall behind, open Fahrplan and do the next unfinished day.
+
+One-time setup (about 3 minutes):
+
+1. Turn on 2-Step Verification for your Google account, then create an **app password** at <https://myaccount.google.com/apppasswords>. Name it "Sprechzug". Google shows 16 letters; copy them.
+2. Save your Gmail address and the app password as repository secrets. Either run these commands (each one asks you to paste the value), or use GitHub → repo → Settings → Secrets and variables → Actions:
+   ```bash
+   gh secret set GMAIL_USER --repo dipdhru/sprechzug
+   gh secret set GMAIL_APP_PASSWORD --repo dipdhru/sprechzug
+   ```
+   Optional: `MAIL_TO`, to send to a different address.
+3. Test it: GitHub → **Actions** → **Daily email** → **Run workflow**. Type a date such as `2026-12-15` in "Pretend today is", or leave it empty for today.
+
+Settings are in `scripts/daily-email.json`: `start` is your Day 1 (`YYYY-MM-DD`), `hours` is 3 or 2, and `level` is the track. Nothing is sent before the start date. After Day 30 you get one "geschafft" email, then the emails stop. To stop them earlier, open **Actions** → **Daily email** → **⋯** → **Disable workflow**.
+
+Preview an email locally: `node scripts/daily-email.mjs --date 2026-12-23`. Check the builder: `node tests/email.mjs`
+
 ## What's inside
 
 | Part | What you do |

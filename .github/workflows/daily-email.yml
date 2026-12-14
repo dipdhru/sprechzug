@@ -1,0 +1,52 @@
+# Emails the day's plan every morning. Settings: scripts/daily-email.json. Setup: README, "Daily email".
+name: Daily email
+
+on:
+  schedule:
+    - cron: '0 6 * * *' # 06:00 UTC = 07:00 in Germany in winter, 08:00 in summer (GitHub may start a little late)
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Pretend today is (YYYY-MM-DD). Leave empty for today.'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build today's email
+        id: build
+        env:
+          EMAIL_DATE: ${{ inputs.date }}
+        run: node scripts/daily-email.mjs --out email.json
+
+      - name: Send it
+        if: steps.build.outputs.send == 'true'
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+        run: |
+          python3 - <<'PY'
+          import json, os, smtplib, sys
+          from email.message import EmailMessage
+          user, pw = os.environ.get('GMAIL_USER'), os.environ.get('GMAIL_APP_PASSWORD')
+          missing = [k for k, v in (('GMAIL_USER', user), ('GMAIL_APP_PASSWORD', pw)) if not v]
+          if missing:
+              sys.exit('Missing repository secret(s): ' + ', '.join(missing) + '. See README, "Daily email".')
+          m = json.load(open('email.json', encoding='utf-8'))
+          msg = EmailMessage()
+          msg['Subject'], msg['From'], msg['To'] = m['subject'], f'Sprechzug <{user}>', os.environ.get('MAIL_TO') or user
+          msg.set_content(m['text'])
+          msg.add_alternative(m['html'], subtype='html')
+          with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=30) as s:
+              s.login(user, pw)
+              s.send_message(msg)
+          print('Sent:', m['subject'])
+          PY
