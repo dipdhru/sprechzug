@@ -49,7 +49,7 @@ One-time setup (about 3 minutes):
 
 Settings are in `scripts/daily-email.json`: `start` is your Day 1 (`YYYY-MM-DD`), `hours` is 3 or 2, and `level` is the track. Nothing is sent before the start date. After Day 30 you get one "geschafft" email, then the emails stop. To stop them earlier, open **Actions** → **Daily email** → **⋯** → **Disable workflow**.
 
-Preview an email locally: `node scripts/daily-email.mjs --date 2026-12-23`. Check the builder: `node tests/email.mjs`
+Preview an email locally: `node scripts/daily-email.mjs --date 2026-12-23`. Check the builder and the sender: `node tests/email.mjs && python3 tests/send_email.py`
 
 ## What's inside
 

@@ -32,21 +32,4 @@ jobs:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           MAIL_TO: ${{ secrets.MAIL_TO }}
-        run: |
-          python3 - <<'PY'
-          import json, os, smtplib, sys
-          from email.message import EmailMessage
-          user, pw = os.environ.get('GMAIL_USER'), os.environ.get('GMAIL_APP_PASSWORD')
-          missing = [k for k, v in (('GMAIL_USER', user), ('GMAIL_APP_PASSWORD', pw)) if not v]
-          if missing:
-              sys.exit('Missing repository secret(s): ' + ', '.join(missing) + '. See README, "Daily email".')
-          m = json.load(open('email.json', encoding='utf-8'))
-          msg = EmailMessage()
-          msg['Subject'], msg['From'], msg['To'] = m['subject'], f'Sprechzug <{user}>', os.environ.get('MAIL_TO') or user
-          msg.set_content(m['text'])
-          msg.add_alternative(m['html'], subtype='html')
-          with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=30) as s:
-              s.login(user, pw)
-              s.send_message(msg)
-          print('Sent:', m['subject'])
-          PY
+        run: python3 scripts/send-email.py
